@@ -2,11 +2,11 @@
 import { useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 
-import { API, SENDS } from '../lib/api'
+import { FORMS, SENDS } from '../lib/api'
 
 type St = 'idle' | 'noname' | 'bad' | 'busy' | 'done' | 'already' | 'error'
 
-/** Newsletter sign-up: a name, then an email, sent to the route the admin portal lists subscribers from. */
+/** Newsletter sign-up: a name, then an email. The TaxStreem admin lists subscribers under Newsletter and waitlist. */
 export function Newsletter({ id = 'news', big }: { id?: string; big?: boolean }) {
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [st, setSt] = useState<St>('idle'); const [note, setNote] = useState('')
   const send = async (e: React.FormEvent) => {
@@ -16,7 +16,7 @@ export function Newsletter({ id = 'news', big }: { id?: string; big?: boolean })
     if (!SENDS) return setSt('done')
     setSt('busy')
     try {
-      const r = await fetch(`${API}/newsletter/subscribe`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), firstName: name.trim().split(/\s+/)[0] }) })
+      const r = await fetch(FORMS.newsletter, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), firstName: name.trim().split(/\s+/)[0] }) })
       const j = await r.json().catch(() => null)
       setNote(j?.message ?? '')
       setSt(r.status === 201 ? 'done' : r.status === 200 ? 'already' : 'error')

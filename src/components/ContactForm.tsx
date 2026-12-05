@@ -1,25 +1,28 @@
 'use client'
 import { useState } from 'react'
 import { Check } from 'lucide-react'
-import { API, SENDS } from '../lib/api'
+import { FORMS, ON_TAXSTREEM_API, SENDS } from '../lib/api'
 
 // What the visitor picks, and the role the admin portal files it under.
 const WHO: [string, string][] = [['Business owner', 'Business owner'], ['Finance team', 'Finance team'], ['Tax professional', 'Tax professional'], ['Individual', 'Other'], ['Platform', 'Developer or platform']]
 type St = 'idle' | 'busy' | 'done' | 'error'
 
-/** Contact form. Posts to the same route the admin portal reads from. */
+/** Contact form. The team gets it by email and on Slack, and it is kept in the TaxStreem admin under Recoveries and support. */
 export function ContactForm() {
   const [who, setWho] = useState(0); const [st, setSt] = useState<St>('idle'); const [msg, setMsg] = useState(''); const [name, setName] = useState('')
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget; const f = new FormData(form)
     const phone = String(f.get('phone') || '').trim(); const text = String(f.get('message') || '').trim()
-    const body = { fullName: String(f.get('name') || '').trim(), email: String(f.get('email') || '').trim(), company: String(f.get('company') || '').trim(), role: WHO[who][1], message: (phone ? `Phone or WhatsApp: ${phone}\n` : '') + (WHO[who][0] !== WHO[who][1] ? `I am: ${WHO[who][0]}\n` : '') + ((phone || WHO[who][0] !== WHO[who][1]) ? '\n' : '') + text, website: String(f.get('website') || '') }
+    const base = { fullName: String(f.get('name') || '').trim(), email: String(f.get('email') || '').trim(), company: String(f.get('company') || '').trim(), website: String(f.get('website') || '') }
+    // TaxStreem's API keeps the phone number and what they picked as fields; the old backend had room only in the message.
+    const body = ON_TAXSTREEM_API ? { ...base, phone, role: WHO[who][0], message: text }
+      : { ...base, role: WHO[who][1], message: (phone ? `Phone or WhatsApp: ${phone}\n` : '') + (WHO[who][0] !== WHO[who][1] ? `I am: ${WHO[who][0]}\n` : '') + ((phone || WHO[who][0] !== WHO[who][1]) ? '\n' : '') + text }
     setName(body.fullName.split(' ')[0]); setMsg('')
     if (!SENDS) return setSt('done')
     setSt('busy')
     try {
-      const r = await fetch(`${API}/contact/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const r = await fetch(FORMS.contact, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (r.ok) { form.reset(); return setSt('done') }
       const j = await r.json().catch(() => null)
       setMsg(j?.message ?? (r.status === 429 ? 'Too many requests. Please wait a moment.' : 'That did not go through. Please try again.')); setSt('error')
